@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use App\Models\User as UserModel;
+use Illuminate\Support\Facades\Hash;
+use App\Services\JWTService;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Client\Http;
+
+class User extends Controller
+{
+    private function getGeoLocation($ipAddress){
+        try{
+            $response = Http::timeout(5)->get("https://api.ipquery.io/{$ipAddress}");
+            if($response->successful())
+            {
+                $data = $response->json();
+                return[
+                    'country' => $data['location']['country'] ?? null,
+                    'city' => $data['location']['city'] ?? null,
+                    'latitude' => $data['location']['latitude'] ?? null,
+                    'longitude' => $data['location']['longitude'] ?? null
+                ];
+            }
+
+        }catch(\Exception $e){
+            log::warning('Error al obtener la geolocalizacion: ' . $e->getMessage());
+            return null;
+        }
+
+        return [
+            'country' => null,
+            'city' => null,
+            'latitude' => null,
+            'longitude' => null
+        ];
+    }
+        
+    
+    public function register(Request $request){
+        //validar los datos de entrada
+        $validator = Validator::make($request->all(),[
+            'name' => 'required|string|max:100|min:3',
+            'lastname' => 'required|string|max:100|min:3',
+            'email' => 'required|email|max:100|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+            'roles' => 'sometimes|in:manager,user'
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                'status' => 'validator_error',
+                'message' => $validator->errors()
+            ], 422);
+        }
+
+        try{
+            $user = UserModel::create([
+                'name' => $request->name,
+                'lastname' => $request->lastname,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'role' => $request->role ?? 'user',
+                'is_active' => true,
+                'login_attempts' => 0,
+            ]);
+
+             return response()->json([
+                'status' => 'success',
+                'message' => 'User created successfully',
+                'data' => $user
+            ], 201);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'database_error',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+        
+    }
+
+    public function login(Request $request, JWTService $jwtService){
+        //validar los datos de entrada
+        $validator = Validator::make($request->all(),[
+            'email' => 'required|email|max:100',
+            'password' => 'required|string|min:8'
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                'status' => 'validator_error',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        try{
+            //buscar el usuario
+            $user = UserModel::where('email', $request->email)->first();
+
+            if(!$user){
+                return response()->json([
+                    'status' => 'user_not_found',
+                    'message' => 'Invalid credentials'
+                ], 401);                
+            }
+
+            //verificar si el usuari oesta activo
+            if(!$user->is_active){
+                return response()->json([
+                    'status' => 'user_not_active',
+                    'message' => 'account is inactive, please contact support'
+                ], 401);
+            
+            }
+            
+            //verificar si la cuenta no esta bloqueada por intentos fallidos
+            if($user->login_attempts >= 5){
+                return response()->json([
+                    'status' => 'account_locked',
+                    'message' => 'account locked due to too many failed attempts. Please login after 15 minutes'
+                ], 401);
+            }
+
+            //verificar la contraseña
+            if(!Hash::check($request->password, $user->password)){
+                $user->increment('login_attempts');
+                return response()->json([
+                    'status' => 'invalid_credentials',
+                    'message' => 'Invalid credentials',
+                    'attempts_remaining' => max(0,5 - $user->login_attempts)
+                ], 401);
+            }
+
+            //resetear intentos de inicio de sesion
+            $user->login_attempts = 0;
+            $user->last_login = now();
+            $user->save();
+
+            //generar tokens JWT
+            $tokenPayLoad = [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'role' => $user->role
+            ];
+
+            $tokens = $jwtService->generateTokenPair($tokenPayLoad);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Login successful',
+                'data' => $tokens
+            ], 200);
+
+
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+        
+    }
+}
+
+

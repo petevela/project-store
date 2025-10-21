@@ -1,33 +1,34 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\User;
+//use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
+/*Route::get('/user', function (Request $request) {
     return $request->user();
-})->middleware('auth:sanctum');
+})->middleware('auth:sanctum');*/
 
 //probando endpoint
-Route::get('/public', function(){
+/*Route::get('/public', function(){
     return response()->json(['message'=>'hola']);
-})->middleware('api.key');
+})->middleware('api.key');*/
 
 Route::middleware('api.key')->group(function(){
 
     //agregar un prefijo
     Route::prefix('v1/user')->group(function(){
         //nuevo usuario
-        Route::post('/signin', function(){
-            return response()->json(['message'=>'Create new user']);
+      /*  Route::post('/signin', function(){
+           // return response()->json(['message'=>'Create new user']);
+            Route::post('/sign',[User::class, 'register']);
 
-        });
+        });*/
+           Route::post('/signin',[User::class, 'register']);
 
         //login usuario
-         Route::post('/login', function(){
+        /* Route::post('/login', function(){
             return response()->json(['message'=>'Create new user']);
-
-        });
-
+        });*/
+        Route::post('/login', [User::class, 'login']);
     });
-
 });
