@@ -34,7 +34,7 @@ return new class extends Migration
         Schema::create('sessions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
-            $table->string('id_address',45)->nullable();
+            $table->string('ip_address',45)->nullable();
             $table->string('country',100)->nullable();
             $table->string('city', 100)->nullable();
             $table->string('latitude', 70)->nullable();

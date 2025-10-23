@@ -8,7 +8,9 @@ use App\Models\User as UserModel;
 use Illuminate\Support\Facades\Hash;
 use App\Services\JWTService;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Http\Client\Http;
+use Illuminate\Support\Facades\Http;
+use App\Models\Session;
+use App\Services\WebHookService;
 
 class User extends Controller
 {
@@ -68,6 +70,17 @@ class User extends Controller
                 'login_attempts' => 0,
             ]);
 
+            // ENVIAR WEBHOOK
+            $webHookService = new WebHookService();
+            $webHookService->sendWelcomeEmail([
+                'type' => 'welcome_new_user',
+                'user' => [
+                    'name' => $request->name,
+                    'lastname' => $request->lastname,
+                    'email' => $request->email
+                ]
+            ]);
+
              return response()->json([
                 'status' => 'success',
                 'message' => 'User created successfully',
@@ -87,7 +100,8 @@ class User extends Controller
         //validar los datos de entrada
         $validator = Validator::make($request->all(),[
             'email' => 'required|email|max:100',
-            'password' => 'required|string|min:8'
+            'password' => 'required|string|min:8',
+            'ip_public' => 'required|ip'
         ]);
 
         if($validator->fails()){
@@ -140,6 +154,22 @@ class User extends Controller
             $user->last_login = now();
             $user->save();
 
+            /* registrar session con localizacion */
+            $ipAddress = $request->ip_public;
+
+            $geoData = $this->getGeoLocation($ipAddress);
+
+            // registrar en la base de datos la session
+            Session::create([
+                'user_id' => $user->id,
+                'ip_address' => $ipAddress,
+                'country' => $geoData['country'],
+                'city' => $geoData['city'],
+                'latitude' => $geoData['latitude'],
+                'longitude' => $geoData['longitude']
+            ]);
+            
+
             //generar tokens JWT
             $tokenPayLoad = [
                 'user_id' => $user->id,
@@ -148,6 +178,20 @@ class User extends Controller
             ];
 
             $tokens = $jwtService->generateTokenPair($tokenPayLoad);
+
+            //enviar correo
+            $webHookService = new WebHookService();
+            $webHookService->sendLoginSession([
+                'user' => [
+                    'name' => $user->name,
+                    'lastname' => $user->lastname,
+                    'email' => $user->email
+                ],
+                'geolocation' => [
+                    'country' => $geoData['country'],
+                    'city' => $geoData['city']
+                ]
+            ]);
 
             return response()->json([
                 'status' => 'success',
