@@ -208,6 +208,55 @@ class User extends Controller
         }
         
     }
+
+    public function getUserById(Request $request, $id){
+        try{
+            //buscar elusuario por id
+            //$user = UserModel::find($id);
+            $user = UserModel::with('sessions')->find($id);
+
+            //si no se encuentra el usuario
+            if(!$user){
+                return response()->json([
+                    'status' => 'user_not_found',
+                    'message' => 'User not found'
+                ], 404);
+            }
+
+            //retornar si se encuentra el usuario
+            return response()->json([
+                'status' => 'success',               
+                'data' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'lastname' => $user->lastname,
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'is_active' => $user->is_active,
+                    'login_attempts' => $user->login_attempts,
+                    'last_login' => $user->last_login,
+                    'created_at' => $user->created_at,
+                    'updated_at' => $user->updated_at,
+                    'sessions' => $user->sessions->map(function($session){
+                        return [
+                            'id' => $session->id,
+                            'ip_address' => $session->ip_address,
+                            'country' => $session->country,
+                            'city' => $session->city,
+                            'latitude' => $session->latitude,
+                            'longitude' => $session->longitude
+                           /* 'created_at' => $session->created_at,
+                            'updated_at' => $session->updated_at*/
+                        ];
+                    })
+                ]
+            ], 200);
+
+        }catch(\Exception $e){
+            return response()->json([
+                'status' => 'database_error',
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
-
-

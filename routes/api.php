@@ -23,12 +23,19 @@ Route::middleware('api.key')->group(function(){
             Route::post('/sign',[User::class, 'register']);
 
         });*/
-           Route::post('/signin',[User::class, 'register']);
+
+        //nuevo usuario
+        Route::post('/signin',[User::class, 'register']);
 
         //login usuario
         /* Route::post('/login', function(){
             return response()->json(['message'=>'Create new user']);
         });*/
+
+        //login usuario
         Route::post('/login', [User::class, 'login']);
+
+        //obtener usuario por id
+        Route::get('/{id}', [User::class, 'getUserById'])->middleware('jwt.auth');
     });
 });
