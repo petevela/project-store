@@ -3,6 +3,7 @@
 use App\Http\Controllers\User;
 //use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ProductController;
 
 /*Route::get('/user', function (Request $request) {
     return $request->user();
@@ -37,5 +38,12 @@ Route::middleware('api.key')->group(function(){
 
         //obtener usuario por id
         Route::get('/{id}', [User::class, 'getUserById'])->middleware('jwt.auth');
+        
     });
+
+    Route::prefix('v1/products')->middleware('jwt.auth')->group(function(){
+        Route::post('/', [ProductController::class, 'store'])->middleware('manager');        
+    });
+
+    
 });

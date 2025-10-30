@@ -50,6 +50,13 @@ class JWTAuthMiddleware
                 ], 401);
             }
 
+            // Agregar los datos del usuario decodificado al request
+            $request->merge([
+                'auth_user_id' => $decoded->user_id,
+                'auth_email' => $decoded->email,
+                'auth_role' => $decoded->role
+            ]);
+
             return $next($request);
 
         }catch(\Exception $e){
